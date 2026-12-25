@@ -1,0 +1,30 @@
+# Environment variables
+.env
+.env.*
+
+# Virtual environment
+venv/
+.venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# IDE
+.idea/
+
+# Uploaded documents
+uploads/*
+!uploads/.gitkeep
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# ChromaDB persistent storage
+chroma_db/
+
+# Testing and linting cache
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
