@@ -1,70 +1,71 @@
-# Phase 4 – Semantic Retrieval
+# Phase 4 – Semantic Retrieval and Answer Generation
 
 ## 1. Overview
 
-This phase retrieves relevant chunks from ChromaDB and uses the Gemini LLM to generate an answer based on the uploaded document.
+This phase retrieves relevant document chunks from ChromaDB and passes their content to the Gemini LLM to generate a context-aware answer.
 
 ## 2. Retrieval Workflow
 
 ```text
-User Question + document_id
-          |
-          v
-   Query Validation
-          |
-          v
-  Query Embedding
-          |
-          v
-  ChromaDB Retrieval
-          |
-          v
- Relevant Chunk Retrieval
-          |
-          v
-   Context Preparation
-          |
-          v
-  Gemini Answer Generation
-          |
-          v
-    Final API Response
+ User Question
+       |
+       v
+ Query Embedding
+       |
+       v
+ ChromaDB Collection
+       |
+       v
+ Semantic Similarity Search
+       |
+       v
+ Relevant Document Chunks
+       |
+       v
+ Context Preparation
+       |
+       v
+ Gemini Answer Generation
+       |
+       v
+ Final API Response
 ```
 
 ## 3. Vector Database
 
-DocumentFlow uses the existing persistent ChromaDB collection:
+DocumentFlow uses the persistent ChromaDB collection:
 
 - **Collection:** `documentflow`
 - **Embedding Model:** `BAAI/bge-base-en-v1.5`
 - **Dimensions:** 768
 - **Distance Metric:** Cosine
 
-Each stored chunk contains its text, embedding, and associated metadata, including its `document_id` and section information.
+The collection stores document chunks, embeddings and associated metadata.
 
-## 4. Document-Specific Retrieval
+## 4. Retrieval Scope
 
-The query pipeline uses the supplied `document_id` to retrieve chunks belonging only to the selected uploaded document.
+DocumentFlow supports two retrieval modes:
 
-ChromaDB returns the relevant chunk text, associated metadata, and similarity distances.
+- **Document-Specific Retrieval:** Uses `document_id` to retrieve chunks belonging to a selected upload.
+- **Global Retrieval:** Searches across uploaded documents when `document_id` is omitted.
 
-Lower cosine distance indicates greater similarity.
+ChromaDB returns the retrieved text, metadata and similarity distances.
 
 ## 5. LLM Integration
 
-The retrieved chunks are prepared as context and passed along with the original question to `llm_service.py`.
+The retrieved chunks are prepared as context and passed with the original question to `llm_service.py`.
 
-The service uses Google's Gemini model to generate an answer based on the provided document context.
+Google Gemini generates an answer using the supplied document context.
 
 ## 6. Query API Response
 
 The final API response contains:
 
 - `question` – Original user question.
-- `document_id` – Selected document identifier.
+- `document_id` – Selected document ID, if supplied.
 - `answer` – Gemini-generated answer.
 - `total_results` – Number of retrieved chunks.
-- `results` – Retrieved chunk text, metadata, and distance.
+- `results` – Retrieved text, metadata and distance.
 
 ## 7. Service Organization
 
@@ -79,7 +80,7 @@ app/
 | Service | Responsibility |
 |---|---|
 | `embedding_service.py` | Generates embeddings |
-| `vector_store.py` | Manages ChromaDB operations |
+| `vector_store.py` | Handles ChromaDB operations |
 | `llm_service.py` | Generates answers using Gemini |
 
 ## 8. Implementation Status
@@ -88,17 +89,10 @@ app/
 |---|---|
 | Persistent ChromaDB collection | Implemented |
 | Document chunk storage | Implemented |
-| Document ID metadata | Implemented |
-| Cosine distance configuration | Implemented |
 | Query embedding generation | Implemented |
 | Semantic retrieval | Implemented |
 | Document-specific retrieval | Implemented |
-| Retrieved context preparation | Implemented |
-| Gemini LLM integration | Implemented |
+| Global retrieval | Implemented |
+| Context preparation | Implemented |
+| Gemini integration | Implemented |
 | Complete query API response | Implemented |
-
-## 9. Next Phase
-
-**Phase 5 – Context Preparation and Optimization**
-
-Further improvements to retrieved context organization and preparation for LLM answer generation.
