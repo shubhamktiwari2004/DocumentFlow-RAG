@@ -54,6 +54,19 @@ The architecture of DocumentFlow, showing its application layers, processing com
     width="100%"
   />
 </p>
+
+## 🌿 Git Repository Diagram
+
+The Git diagram provides a visual representation of the DocumentFlow-RAG repository and its development structure.
+
+<p align="center">
+  <img
+    src="docs/images/shubhamktiwari2004-DocumentFlow-RAG-diagram.png"
+    alt="DocumentFlow RAG Git Repository Diagram"
+    width="100%"
+  />
+</p>
+
 ## 🔄 How Data Flows Through DocumentFlow
 
 DocumentFlow follows two connected workflows: document ingestion and question answering.
