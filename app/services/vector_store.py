@@ -43,17 +43,28 @@ def store_embeddings(chunks: list[DocumentChunk], embeddings: list[list[float]])
     return collection.count()
 
 
+
 def search_similar_chunks(
         query_embedding: list[float],
-        top_k: int = 3
+        top_k: int = 3,
+        document_id: str | None = None
 ):
-    results = collection.query(
-        query_embeddings=[query_embedding],
-        n_results=top_k,
-        include=["documents", "metadatas", "distances"]
-    )
+    query_params = {
+        "query_embeddings": [query_embedding],
+        "n_results": top_k,
+        "include": ["documents", "metadatas", "distances"]
+    }
+
+    # Apply document-specific filtering when document_id is provided
+    if document_id is not None:
+        query_params["where"] = {
+            "document_id": document_id
+        }
+
+    results = collection.query(**query_params)
 
     return results
+
 
 
 def delete_all_records():

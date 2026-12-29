@@ -2,24 +2,26 @@
 
 ### From documents to searchable knowledge.
 
-A modular, backend-first document ingestion pipeline built with **Python, FastAPI, FastEmbed and ChromaDB** — designed as the foundation for a Retrieval-Augmented Generation (RAG) application.
+A modular, document-based Retrieval-Augmented Generation (RAG) application built with **Python, FastAPI, FastEmbed, ChromaDB and Google Gemini**.
+
+DocumentFlow transforms ordinary PDF and DOCX documents into searchable knowledge, allowing users to ask natural-language questions and receive context-aware answers generated from their documents.
 
 ---
 
 ## ⚡ What is DocumentFlow?
 
-DocumentFlow transforms ordinary documents into **searchable vector representations**.
+DocumentFlow transforms documents into **searchable vector representations** and uses semantic retrieval to find relevant information.
 
-<blockquote>
-📄 Upload → Extract → Clean → Chunk → Embed → Store
-</blockquote>
+\<blockquote>
+📄 Upload → Extract → Clean → Chunk → Embed → Store → Retrieve → Generate
+\</blockquote>
 
-The result? Documents prepared for semantic search and future AI-powered question answering.
+Instead of manually searching through pages, users can ask questions in natural language and receive answers based on relevant document content.
 
-![DocumentFlow Architecture](docs/images/shubhamktiwari2004-document-ingestion-pipeline-diagram.png)
 
-<details>
-<summary><strong>💡 Why are we building this?</strong></summary>
+
+\<details>
+\<summary>\<strong>💡 Why are we building this?\</strong>\</summary>
 
 Traditional keyword search looks for matching words.
 
@@ -27,32 +29,36 @@ Semantic search looks for meaning.
 
 For example:
 
-| Document says | User asks |
-|---|---|
+| Document says                | User asks                                   |
+| ---------------------------- | ------------------------------------------- |
 | Annual compensation revision | When can an employee get a salary increase? |
 
 These sentences use different words but express related concepts.
 
-DocumentFlow prepares document content for semantic retrieval by converting text into numerical embeddings.
+DocumentFlow converts document content and user questions into numerical embeddings, allowing the application to retrieve semantically related information.
 
-</details>
+The retrieved content is then passed to an LLM to generate a meaningful answer.
+
+\</details>
 
 ---
 
 ## 🏗️ System Architecture
 
-The architecture of DocumentFlow, showing its application layers,
-processing components, supporting technologies and storage.
-
+The architecture of DocumentFlow, showing its application layers, processing components, supporting technologies and storage.
 
 <p align="center">
   <img
-    src="docs/images/DocumentFlow Architecture Infographic.png"
-    alt="DocumentFlow System Architecture"
+    src="docs/images/documentflow-architecture.png"
+    alt="DocumentFlow RAG System Architecture"
     width="100%"
   />
 </p>
 ## 🔄 How Data Flows Through DocumentFlow
+
+DocumentFlow follows two connected workflows: document ingestion and question answering.
+
+### 1. Document Ingestion
 
 Let's follow one document through the processing stages.
 
@@ -60,7 +66,7 @@ Let's follow one document through the processing stages.
 flowchart TD
     A["📄 sample.pdf"] --> B["Extract page text"]
     B --> C["Clean extracted text"]
-    C --> D["Create text units"]
+    C --> D["Detect sections and create text units"]
     D --> E["Tokenize and split"]
 
     E --> F["Chunk 1"]
@@ -82,16 +88,34 @@ flowchart TD
     style N fill:#15803d,color:#fff
 ```
 
+### 2. Query and Answer Generation
+
+Once documents are stored, users can ask questions about their contents.
+
+```mermaid
+flowchart TD
+    A["User Question"] --> B["Generate Query Embedding"]
+    B --> C["Semantic Similarity Search"]
+    D[("ChromaDB")] --> C
+    C --> E["Retrieve Relevant Chunks"]
+    E --> F["Prepare Document Context"]
+    F --> G["Google Gemini"]
+    G --> H["Generated Answer"]
+
+    style D fill:#15803d,color:#fff
+    style H fill:#2563eb,color:#fff
+```
+
 ### What exactly gets stored?
 
 Each chunk becomes an individual record in ChromaDB.
 
-| Component | Stored data |
-|---|---|
-| ID | Unique chunk UUID |
-| Document | Actual chunk text |
-| Embedding | 768 numerical values |
-| Metadata | Document ID, filename, chunk index and source references |
+| Component | Stored data                                              |
+| --------- | -------------------------------------------------------- |
+| ID        | Unique chunk ID                                          |
+| Document  | Actual chunk text                                        |
+| Embedding | 768 numerical values                                     |
+| Metadata  | Document ID, filename, chunk index and source references |
 
 Example of the logical structure:
 
@@ -111,35 +135,90 @@ DocumentChunk
     └── Metadata
 ```
 
+**Important:** Similarity distances are calculated during retrieval. They are not permanently stored as part of each vector record.
+
 ---
 
 ## 🧰 Tech Stack
 
-| Technology | Purpose |
-|---|---|
-| Python | Core development |
-| FastAPI | REST API |
-| Pydantic | Data validation and schemas |
-| PyMuPDF | PDF extraction |
-| python-docx | DOCX extraction |
-| tiktoken | Tokenization |
-| FastEmbed | Embedding generation |
-| BGE Base v1.5 | Embedding model |
-| ChromaDB | Vector database |
+| Technology            | Purpose                     |
+| --------------------- | --------------------------- |
+| Python 3.11           | Core development            |
+| FastAPI               | REST API                    |
+| Pydantic              | Data validation and schemas |
+| PyMuPDF               | PDF extraction              |
+| python-docx           | DOCX extraction             |
+| tiktoken              | Tokenization                |
+| FastEmbed             | Embedding generation        |
+| BAAI/bge-base-en-v1.5 | Embedding model             |
+| ChromaDB              | Vector database             |
+| Google Gemini         | LLM-based answer generation |
+| python-dotenv         | Environment configuration   |
+
+---
+
+## 🧠 Embedding and Retrieval
+
+DocumentFlow uses **BAAI/bge-base-en-v1.5** through FastEmbed to generate semantic embeddings.
+
+| Property             | Value                 |
+| -------------------- | --------------------- |
+| Embedding model      | BAAI/bge-base-en-v1.5 |
+| Embedding dimensions | 768                   |
+| Execution            | Local                 |
+| Vector database      | ChromaDB              |
+| Similarity metric    | Cosine distance       |
+
+Each document chunk is converted into a 768-dimensional vector.
+
+When a user submits a question, the same embedding model generates a query vector. ChromaDB compares it against stored vectors and retrieves the most relevant chunks.
+
+Lower cosine distance indicates greater similarity.
+
+### Document-Specific and Global Search
+
+DocumentFlow supports two retrieval modes:
+
+- **Document-Specific Search:** Retrieves chunks belonging to a particular document using its unique document ID.
+- **Global Search:** Searches across all uploaded documents when no document ID is provided.
+
+This allows users to ask questions about one particular document or search across the entire document collection.
+
+---
+
+## 🤖 LLM Integration
+
+Google Gemini is integrated to generate natural-language answers using retrieved document context.
+
+The LLM receives:
+
+- The user's question.
+- Relevant text chunks retrieved from ChromaDB.
+
+The prompt instructs Gemini to:
+
+1. Answer using only the supplied document context.
+2. Avoid inventing or assuming information.
+3. Avoid relying on external knowledge.
+4. Clearly indicate when the answer is unavailable in the retrieved context.
+5. Generate clear and relevant responses.
+
+**Important:** Embeddings are used for semantic retrieval. Gemini receives the actual retrieved text chunks, not numerical embedding vectors.
 
 ---
 
 ## 📁 Project Structure
 
 ```text
-DocumentFlow/
+DocumentFlow-RAG/
 │
 ├── app/
 │   ├── core/
 │   │   └── config.py
 │   │
 │   ├── routes/
-│   │   └── upload.py
+│   │   ├── upload.py
+│   │   └── query.py
 │   │
 │   ├── services/
 │   │   ├── file_service.py
@@ -147,14 +226,13 @@ DocumentFlow/
 │   │   ├── docx_extractor.py
 │   │   ├── text_extraction.py
 │   │   ├── text_cleaner.py
+│   │   ├── section_detector.py
 │   │   ├── text_chunker.py
 │   │   ├── embedding_service.py
-│   │   └── vector_store.py
+│   │   ├── vector_store.py
+│   │   └── llm_service.py
 │   │
 │   ├── schemas/
-│   │   ├── upload_schema.py
-│   │   ├── extraction_schema.py
-│   │   └── chunk_schema.py
 │   │
 │   ├── utils/
 │   │   └── tokenizer.py
@@ -162,49 +240,51 @@ DocumentFlow/
 │   └── main.py
 │
 ├── docs/
-│   ├── 01-document-upload.md
-│   ├── 02-text-extraction.md
-│   ├── 03-text-cleaning.md
-│   ├── 04-text-chunking.md
-│   ├── 05-embedding-generation.md
-│   ├── 06-vector-storage.md
-│   └── 07-future-rag-implementation.md
+│   └── images/
+│       ├── shubhamktiwari2004-document-ingestion-pipeline-diagram.png
+│       └── DocumentFlow Architecture Infographic.png
 │
 ├── uploads/
 ├── chroma_db/
 │
-├── test_cleaner.py
-├── test_extraction.py
-├── test_chunker.py
-├── test_embedding.py
-│
-├── requirement.txt
+├── .env
 ├── .gitignore
+├── requirements.txt
 └── README.md
 ```
 
+*The structure above illustrates the main application modules.*
+
 ---
 
-## 📊 Current Project Status
+## 📊 Implementation Status
 
-<details open>
-<summary><strong>✅ Completed implementation</strong></summary>
+\<details open>
+\<summary>\<strong>✅ Completed implementation\</strong>\</summary>
 
-| Stage | Status |
-|---|---|
-| Document Upload | ✅ Complete |
-| File Validation | ✅ Complete |
-| PDF Extraction | ✅ Complete |
-| DOCX Extraction | ✅ Complete |
-| Text Cleaning | ✅ Complete |
-| Text Chunking | ✅ Complete |
-| Embedding Generation | ✅ Complete |
-| ChromaDB Integration | ✅ Complete |
-| Vector Persistence | ✅ Verified |
+| Stage                       | Status     |
+| --------------------------- | ---------- |
+| Document Upload             | ✅ Complete |
+| File Validation             | ✅ Complete |
+| PDF Extraction              | ✅ Complete |
+| DOCX Extraction             | ✅ Complete |
+| Text Cleaning               | ✅ Complete |
+| Section Detection           | ✅ Complete |
+| Text Chunking               | ✅ Complete |
+| Embedding Generation        | ✅ Complete |
+| ChromaDB Integration        | ✅ Complete |
+| Vector Persistence          | ✅ Complete |
+| Query Embedding             | ✅ Complete |
+| Semantic Search             | ✅ Complete |
+| Document-Specific Retrieval | ✅ Complete |
+| Global Document Retrieval   | ✅ Complete |
+| Context Preparation         | ✅ Complete |
+| Gemini Integration          | ✅ Complete |
+| LLM Answer Generation       | ✅ Complete |
 
-</details>
+\</details>
 
-### Latest test results
+### Verified Embedding and Storage Example
 
 ```text
 TOTAL CHUNKS:       2
@@ -217,69 +297,101 @@ PERSISTENCE TEST:   SUCCESS
 
 ---
 
-## 🛣️ What's Next? — Roadmap
+## 🧠 Understanding the RAG Pipeline
 
-The individual ingestion stages are implemented and tested. Next, we will connect them into a complete workflow and build the retrieval side of RAG.
-
-```mermaid
-flowchart TD
-    A["✅ Individual Ingestion Stages"]
-    B["🔜 Pipeline Orchestration"]
-    C["🔜 Query Embedding"]
-    D["🔜 Semantic Search"]
-    E["🔜 Relevant Chunk Retrieval"]
-    F["🔜 Context Preparation"]
-    G["🔜 LLM Integration"]
-    H["🎯 Complete RAG Application"]
-
-    A --> B --> C --> D --> E --> F --> G --> H
-
-    style A fill:#15803d,color:#fff
-    style H fill:#2563eb,color:#fff
-```
-
-| Upcoming feature | Purpose |
-|---|---|
-| Pipeline Orchestration | Connect ingestion services into one automated workflow |
-| Query Embedding | Convert user questions into vectors |
-| Semantic Search | Find relevant document chunks |
-| Retrieval | Return the most relevant content |
-| Context Preparation | Prepare retrieved content for the LLM |
-| LLM Integration | Generate context-aware answers |
-| OCR | Support scanned documents |
-
----
-
-## 🧠 Ingestion vs RAG
-
-**Document ingestion is not the complete RAG system. It is the preparation stage.**
+**Document ingestion is the preparation stage of RAG. Retrieval and generation complete the workflow.**
 
 ```mermaid
 flowchart TD
     subgraph INGESTION["DOCUMENT INGESTION"]
         A["PDF / DOCX"] --> B["Extract and Clean"]
         B --> C["Chunk and Embed"]
-        C --> D[("Vector Database")]
+        C --> D[("ChromaDB")]
     end
 
-    subgraph RETRIEVAL["RETRIEVAL & GENERATION"]
+    subgraph RETRIEVAL["RETRIEVAL"]
         E["User Query"] --> F["Query Embedding"]
         F --> G["Semantic Search"]
         D --> G
         G --> H["Relevant Chunks"]
-        H --> I["LLM"]
-        I --> J["Answer"]
+    end
+
+    subgraph GENERATION["GENERATION"]
+        H --> I["Context Preparation"]
+        I --> J["Google Gemini"]
+        J --> K["Generated Answer"]
     end
 
     style D fill:#15803d,color:#fff
-    style J fill:#2563eb,color:#fff
+    style K fill:#2563eb,color:#fff
 ```
 
-- **Ingestion:** Prepares and stores document knowledge.
-- **Retrieval:** Finds relevant information for a question.
-- **Generation:** Uses retrieved information to produce an answer.
+- **Ingestion:** Extracts, processes and stores document knowledge.
+- **Retrieval:** Finds relevant information based on the user's question.
+- **Generation:** Uses retrieved context to produce a natural-language answer.
 
-Together, these form the RAG workflow.
+Together, these stages form the Retrieval-Augmented Generation workflow.
+
+---
+
+## 🔌 API Endpoints
+
+DocumentFlow exposes REST APIs through FastAPI.
+
+| Method | Endpoint  | Description                                         |
+| ------ | --------- | --------------------------------------------------- |
+| POST   | `/upload` | Upload and process PDF or DOCX documents.           |
+| POST   | `/query`  | Retrieve relevant information and generate answers. |
+
+### Document Upload
+
+Upload a PDF or DOCX file using multipart form data.
+
+The backend validates the file, extracts and processes its content, generates embeddings, and stores the resulting chunks in ChromaDB.
+
+Each upload receives a unique document ID.
+
+### Document Query
+
+Submit a natural-language question to retrieve relevant information.
+
+Example request:
+
+```json
+{
+  "question": "What are the main technologies discussed in this document?",
+  "document_id": "YOUR_DOCUMENT_UUID"
+}
+```
+
+The `document_id` field is optional.
+
+- When provided, retrieval is restricted to the specified document.
+- When omitted, retrieval searches across all uploaded documents.
+
+Example response:
+
+```json
+{
+  "question": "What are the main technologies discussed in this document?",
+  "document_id": "YOUR_DOCUMENT_UUID",
+  "answer": "The document discusses...",
+  "total_results": 3,
+  "results": [
+    {
+      "text": "Retrieved document content...",
+      "metadata": {
+        "document_id": "YOUR_DOCUMENT_UUID",
+        "chunk_index": 0,
+        "source_filename": "sample.pdf"
+      },
+      "distance": 0.25
+    }
+  ]
+}
+```
+
+The response contains both the generated answer and the retrieved chunks, allowing users to inspect the information used during answer generation.
 
 ---
 
@@ -288,13 +400,13 @@ Together, these form the RAG workflow.
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/shubhamktiwari2004/document-ingestion-pipeline.git DocumentFlow
+git clone https://github.com/shubhamktiwari2004/DocumentFlow-RAG.git
 ```
 
 ### 2. Navigate into the project
 
 ```bash
-cd DocumentFlow
+cd DocumentFlow-RAG
 ```
 
 ### 3. Create a virtual environment
@@ -312,57 +424,76 @@ venv\Scripts\activate
 ### 4. Install dependencies
 
 ```bash
-pip install -r requirement.txt
+pip install -r requirements.txt
 ```
 
-### 5. Start the FastAPI server
+### 5. Configure environment variables
+
+Create a `.env` file in the project root:
+
+```env
+GEMINI_API_KEY=your_gemini_api_key
+```
+
+Get your API key from [Google AI Studio](https://aistudio.google.com/).
+
+Keep your API key private. Never commit your `.env` file.
+
+### 6. Start the FastAPI server
 
 ```bash
 uvicorn app.main:app --reload
 ```
 
-### 6. Open API documentation
+### 7. Open API documentation
 
 Visit:
 
 [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
 
-Upload PDF or DOCX files using the Swagger interface.
+Use Swagger UI to upload documents and test the query endpoint.
 
 ---
 
 ## 📚 Detailed Documentation
 
-Want to understand how each phase is implemented?
+DocumentFlow is organized into modular components, each responsible for a specific stage of the RAG workflow.
 
-Explore the individual technical documentation:
+The `app/` directory separates API routes, services, schemas, configuration and utilities.
 
-| Documentation | Details |
-|---|---|
-| [01 – Document Upload](docs/01-document-upload.md) | Upload and validation |
-| [02 – Text Extraction](docs/02-text-extraction.md) | PDF and DOCX extraction |
-| [03 – Text Cleaning](docs/03-text-cleaning.md) | Text normalization |
-| [04 – Text Chunking](docs/04-text-chunking.md) | Tokenization and overlap |
-| [05 – Embedding Generation](docs/05-embedding-generation.md) | BGE and FastEmbed |
-| [06 – Vector Storage](docs/06-vector-storage.md) | ChromaDB persistence |
-| [07 – Future RAG](docs/07-future-rag-implementation.md) | Retrieval and generation roadmap |
+---
+
+## 🛣️ Future Enhancements
+
+Potential improvements include:
+
+| Feature                | Purpose                                             |
+| ---------------------- | --------------------------------------------------- |
+| OCR                    | Support scanned documents and image-based PDFs      |
+| Advanced Chunking      | Improve structure-aware text segmentation           |
+| Reranking              | Improve the relevance of retrieved chunks           |
+| Source Citations       | Provide page-level references in generated answers  |
+| Conversation History   | Support contextual follow-up questions              |
+| Frontend Interface     | Provide a graphical document interaction experience |
+| Document Management    | Support document listing and deletion               |
+| Retrieval Optimization | Improve search quality and retrieval efficiency     |
+
+---
+
+## ⚠️ Limitations
+
+- Currently supports PDF and DOCX documents.
+- Scanned documents requiring OCR are not supported.
+- Answer quality depends on document extraction, chunking and retrieval relevance.
+- Relevant information may be missed if semantic retrieval does not return the appropriate chunks.
+- Gemini API availability, quotas and usage limits apply.
 
 ---
 
 ## 🎯 Project Goal
 
-Build a complete document-based question-answering system where users can upload documents and ask questions about their contents.
-
-**Current milestone:** Individual document ingestion stages successfully implemented and tested.
-
-**Next milestone:** Pipeline orchestration, semantic retrieval and LLM integration.
-
----
-
-<p align="center">
+Build a document-based question-answering system that transforms uploaded documents into searchable knowledge and enables natural-language interaction through Retrieval-Augmented Generation.
 
 **DocumentFlow — Turning documents into searchable knowledge.**
 
 Built with Python 🐍
-
-</p>
